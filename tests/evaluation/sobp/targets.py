@@ -36,7 +36,10 @@ def weighted(rows, policy):
 
 
 def summarize(rows, *, policy):
-    samples = list(weighted(rows, policy))
+    return weighted_moments(list(weighted(rows, policy)))
+
+
+def weighted_moments(samples):
     total = fsum(w for w, _ in samples)
     if not total:
         raise ValueError('no supported parameter mass')
