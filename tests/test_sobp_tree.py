@@ -37,6 +37,7 @@ def run(execute):
     graph_checks(execute)
     tree_checks(execute)
     adapter_checks(execute)
+    comparison_checks(execute)
 
 
 ROOT = '(CPT A () ((Row t (7) (Beta 1 1))))'
@@ -104,3 +105,30 @@ def adapter_checks(execute):
         (f'(SOBP.query ({fact} {rule.replace("(8)", "(7)")}) B ())', 'Unsupported'),
     ])
     print('PASS SOBP native STV adapter and explicit exclusions')
+
+
+def comparison_checks(execute):
+    from evaluation.sobp.comparison import compare
+    from importlib.util import find_spec
+    numerical = find_spec('scipy') is not None
+    rows = compare(execute, numerical=numerical)
+    fixed = [r for r in rows if r['reference'] == 'BP.run']
+    assert len(fixed) == 6
+    for r in fixed:
+        assert r['mean_error'] < 1e-12 and r['variance'] == 0
+    predictive = [r for r in rows if r['reference'] == 'analytic']
+    assert len(predictive) == 5
+    for r in predictive:
+        assert max(r['mean_error'], r['variance_error']) < 1e-12
+    if numerical:
+        diagnostic = [r for r in rows if r['reference'] == 'quadrature']
+        assert len(diagnostic) == 4
+        for r in diagnostic:
+            # At mean p=.5, conditioning on B gives 2p/(1+p) with slope 8/9.
+            close(r['mean'], 2/3, 'diagnostic mean')
+            close(r['variance'], (8/9)**2/(4*(r['trials']+2)), 'diagnostic variance')
+        assert 0 < diagnostic[-1]['mean_error'] < diagnostic[0]['mean_error']
+        assert 0 < diagnostic[-1]['variance_error'] < diagnostic[0]['variance_error']
+    else:
+        print('SKIP SOBP diagnostic integration without SciPy')
+    print(f'PASS {len(rows)} SOBP predictive, diagnostic and scalar BP controls')

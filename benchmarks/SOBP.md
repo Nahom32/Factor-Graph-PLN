@@ -133,3 +133,20 @@ Both yield state-1 moments `(M 0.75 0.0625)`. The first answer is `(Posterior B 
 - `SOBP.run` takes a connected list of `(CPT child (parents...) (rows...))` with 2^k rows for k parents. Use `(Point p)` for a constant or `(Row name (ids...) law)` with a Beta, Point or stv law. Use unique symbolic names for parameters and distinct integer IDs for evidence. Rows follow binary parent order with the last parent changing fastest.
 - Internal messages use `(M mean variance)`. The recursive call supplies edge endpoints and the validated network supplies provenance. `SOBP.fit` converts a valid message to a Beta or point law on demand. Variable cavities combine messages in table order. Each combination uses the normalized product approximation above.
 - Failures return a bare status without moments. `Invalid` indicates malformed tables or observations, `Unsupported` an incompatible topology, translation or reused provenance, `Impossible` a zero normalizer and `NumericalFailure` an infeasible moment projection. The implementation uses floating-point arithmetic. Extremely small masses may underflow.
+
+### Development comparison
+
+Run `.venv/import-check/bin/python run.py sobp` with the pinned [NumPy and SciPy requirements](requirements-uncertainty.txt). An optional output directory follows `sobp`. The [15 control results](sobp-comparison.csv) were byte-identical on default and October PeTTa. These are small correctness checks on constructed networks.
+
+In the chain, P(A) has a Jeffreys posterior after n/2 successes in n trials. P(B | A) = 1 and P(B | ¬A) = ½. The forward prediction for B always has mean 0.75. Its variance shrinks from 0.03125 to 0.000613 as n grows. SOBP agreed with analytic means and variances to within 10⁻¹² on all four predictions and a three-parameter collider.
+
+For the reverse query, observe B and estimate the moments of P(A | B, θ) under the fixed parameter law. Gauss–Jacobi orders 16 and 32 agreed within 10⁻¹². The ratio approximation consistently overestimated the mean and underestimated the variance in these four cases.
+
+| Training trials | SOBP mean | Integrated mean | Absolute mean error | SOBP variance | Integrated variance |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 0.666667 | 0.585786 | 0.080880 | 0.098765 | 0.121320 |
+| 2 | 0.666667 | 0.627417 | 0.039250 | 0.049383 | 0.057141 |
+| 10 | 0.666667 | 0.654016 | 0.012650 | 0.016461 | 0.017549 |
+| 100 | 0.666667 | 0.665210 | 0.001457 | 0.001937 | 0.001953 |
+
+With all parameters fixed, six chain, fork and collider queries agreed with converged `BP.run` within 10⁻¹² and returned zero parameter variance. The tests cover both evidence directions and impossible observations. They do not establish calibration on unseen data or support for loops.
