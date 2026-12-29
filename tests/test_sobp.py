@@ -27,9 +27,45 @@ class Targets(unittest.TestCase):
 
 
 def run(execute):
+    check_petta(execute)
     suite = unittest.defaultTestLoader.loadTestsFromModule(__import__(__name__))
     result = unittest.TestResult()
     suite.run(result)
     if not result.wasSuccessful():
         raise AssertionError(result.errors + result.failures)
     print(f'PASS {result.testsRun} second-order reference checks')
+
+
+class Mapping(unittest.TestCase):
+    def test_jeffreys(self):
+        from evaluation.sobp.parameters import from_counts, from_stv
+        self.assertEqual(from_stv(.8, 0).shapes, (.5, .5))
+        self.assertEqual(from_stv(.75, .5).shapes, (1.25, .75))
+        self.assertIsNone(from_stv(.4, 1).shapes)
+        self.assertEqual(from_stv(.4, 1).moments.variance, 0)
+        authored = from_counts(1, 2)
+        inferred = from_stv(.5, 2/3)
+        self.assertAlmostEqual(inferred.moments.variance, 1/16)
+        self.assertEqual(authored.shapes, (1.5, 1.5))
+        self.assertNotEqual(inferred.source, authored.source)
+        for s, c in [(-1, 0), (2, .5), (0, float('nan')), (.5, 1.1)]:
+            with self.assertRaises(ValueError):
+                from_stv(s, c)
+        for k, n in [(-1, 3), (4, 3), (1.5, 2), (True, 1)]:
+            with self.assertRaises(ValueError):
+                from_counts(k, n)
+
+
+def check_petta(execute):
+    from evaluation.sobp.parameters import from_stv
+    from test_elimination import evaluate
+    cases = [(0., 0.), (.75, .5), (1., .8), (.375, 1.)]
+    rows = evaluate(execute, *(f'(STV.param Jeffreys (Sentence (X (stv {s} {c})) (17)))'
+                               for s, c in cases))
+    check = unittest.TestCase()
+    for (s, c), row in zip(cases, rows):
+        expected = from_stv(s, c).moments
+        check.assertEqual(row[:2], ['Param', 'X'])
+        check.assertAlmostEqual(row[2], expected.mean, places=12)
+        check.assertAlmostEqual(row[3], expected.variance, places=12)
+    print('PASS Jeffreys reference moments against PeTTa STV.param')
