@@ -69,3 +69,31 @@ def check_petta(execute):
         check.assertAlmostEqual(row[2], expected.mean, places=12)
         check.assertAlmostEqual(row[3], expected.variance, places=12)
     print('PASS Jeffreys reference moments against PeTTa STV.param')
+
+
+class Records(unittest.TestCase):
+    def test_binary_message_and_posterior(self):
+        from evaluation.sobp.records import Message, Posterior
+        from evaluation.sobp.targets import Moments
+        msg = Message('rule', 'Y', ('theta',), (17, 8), 'ok', Moments(.5, .125))
+        self.assertEqual(msg.covariance, ((.125, -.125), (-.125, .125)))
+        result = Posterior('Y', msg.parameter_ids, msg.evidence_ids, 'ok', msg.moments)
+        self.assertEqual(result.evidence_ids, (17, 8))
+        self.assertFalse(hasattr(result, 'confidence'))
+        self.assertFalse(hasattr(result, 'stamp'))
+        failed = Posterior('Y', (), (), 'impossible', None)
+        self.assertIsNone(failed.covariance)
+
+    def test_invalid_records(self):
+        from evaluation.sobp.records import Message, Posterior
+        from evaluation.sobp.targets import Moments
+        p = Moments(.5, .1)
+        for ids, stamps, status, value in [
+                (('p', 'p'), (), 'ok', p), ((), (3, 3), 'ok', p),
+                ((), (), 'ok', None), ((), (), 'unknown', None),
+                ((), (), 'limit', p), ((), (), 'ok', Moments(.1, .11)),
+                ((), (), 'ok', Moments(float('nan'), 0))]:
+            with self.assertRaises(ValueError):
+                Posterior('Y', ids, stamps, status, value)
+        with self.assertRaises(ValueError):
+            Message('X', 'X', (), (), 'ok', p)
