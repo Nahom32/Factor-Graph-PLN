@@ -4,6 +4,7 @@ import test_occupancy
 import test_sobp
 import test_sobp_tree
 import test_solbp
+import test_sobp_evidence
 import test_uncertainty
 import test_logic
 import test_oracles
@@ -98,6 +99,7 @@ def run(execute):
     test_sobp.run(execute)
     test_sobp_tree.run(execute)
     test_solbp.run(execute)
+    test_sobp_evidence.run(execute)
     test_uncertainty.run(execute)
     test_occupancy.run(execute)
     test_readiness.run()

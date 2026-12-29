@@ -9,7 +9,7 @@ PLN = ROOT/'vendor/PLN'
 NATIVE = (PLN/'lib_pln.metta').read_text()
 MODULES = ('temporal', 'bp', 'elimination', 'tree', 'planning', 'junction', 'hybrid',
            'regions', 'importance', 'gibbs', 'proof', 'grounding', 'scenarios', 'deduction', 'ledger', 'replay', 'schedule', 'learning', 'proof_law', 'policy', 'profiling', 'indexed', 'sparse', 'residual', 'stv',
-           'beta', 'moments', 'sobp_graph', 'sobp', 'solbp_jacobian', 'solbp_support', 'solbp')
+           'beta', 'moments', 'sobp_graph', 'sobp', 'solbp_jacobian', 'solbp_support', 'solbp', 'covariance', 'sobp-evidence')
 EXT = '\n'.join((ROOT / 'src' / (name + '.metta')).read_text() for name in MODULES)
 DEMO = (ROOT/'examples/fetch.metta').read_text()
 PIN = '8aaed955dd1e840f04e7c3ac2d7ff8b9a831654b1fdcc513615d12bbd76c572e'
@@ -78,7 +78,7 @@ def upstream(home,compat):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('mode',choices=['demo','test','upstream','check','run','benchmark','profile','batch','scale','score','ablate','stv','inbox','conceptnet','budgets','ranking','paths','changes','logic','logic-replay','sobp','solbp','uncertainty'])
+    parser.add_argument('mode',choices=['demo','test','upstream','check','run','benchmark','profile','batch','scale','score','ablate','stv','inbox','conceptnet','budgets','ranking','paths','changes','logic','logic-replay','sobp','solbp','dependence-cost','uncertainty'])
     parser.add_argument('file',nargs='?',type=Path)
     parser.add_argument('--petta',type=Path,default=ROOT/'vendor/PeTTa')
     parser.add_argument('--compat-direct',action='store_true',
@@ -110,7 +110,7 @@ def main():
         shutil.copytree(PLN,home/'repos/PLN')
         if args.mode in ('upstream','test'):
             upstream(home,args.compat_direct)
-        if args.mode in ('check','test','benchmark','profile','batch','scale','score','stv','inbox','conceptnet','budgets','ranking','paths','logic','logic-replay','sobp','solbp','uncertainty'):
+        if args.mode in ('check','test','benchmark','profile','batch','scale','score','stv','inbox','conceptnet','budgets','ranking','paths','logic','logic-replay','sobp','solbp','dependence-cost','uncertainty'):
             sys.path.insert(0,str(ROOT/'tests'))
             if args.mode == 'benchmark':
                 import benchmark as checks
@@ -118,6 +118,10 @@ def main():
                 import checks
             def probe(name, source, extended):
                 return evaluate(home, name, NATIVE+'\n'+(EXT if extended else '')+'\n'+source)
+            if args.mode == 'dependence-cost':
+                from evaluation.sobp.cost import collect
+                collect(home, NATIVE+'\n'+EXT, args.file or ROOT/'benchmarks')
+                return
             if args.mode == 'solbp':
                 from evaluation.sobp.loopy import collect
                 collect(probe, args.file or ROOT/'benchmarks')
