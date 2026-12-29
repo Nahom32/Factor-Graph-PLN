@@ -63,3 +63,26 @@ def evidence_checks(execute):
     from evaluation.sobp.cost import peak_kib
     assert peak_kib('  2097152  maximum resident set size', 'darwin') == 2048
     assert peak_kib('peak_kib=2048', 'linux') == 2048
+    comparison_checks(execute)
+
+
+def comparison_checks(execute):
+    from importlib.util import find_spec
+    if find_spec('scipy') is None:
+        print('SKIP dependency controls without SciPy')
+        return
+    from evaluation.sobp.dependence import compare
+    rows = compare(execute)
+    assert len(rows) == 9
+    details = {r['case']: r for r in rows}
+    for name, mean, second in [('independent', .25, 1/9), ('shared', 1/3, 1/5),
+                               ('correlated', 7/24, 7/45), ('opposite', 1/6, 1/30)]:
+        row = details[name]
+        assert abs(row['joint_mean'] - mean) < 1e-12
+        assert abs(row['joint_variance'] - (second - mean**2)) < 1e-12
+        assert abs(row['baseline_mean'] - .25) < 1e-9
+        diagnostic = details[name+'-diagnostic']
+        assert 0 < abs(diagnostic['joint_mean_bias']) < .005
+        assert abs(diagnostic['joint_variance_bias']) < .005
+    assert details['xor']['joint_mean'] == 0 and details['xor']['baseline_mean'] == .5
+    print('PASS tied, independent, correlated and complementary moments and diagnostic errors')

@@ -65,3 +65,20 @@ Run `python3 run.py dependence-cost` with SWI-Prolog and /usr/bin/time on macOS 
 | Four independent parameters | 81 | 10.112 | 30.453 | 34.256 | 35.877 |
 
 The shared-product SOLBP comparator deliberately unties the occurrences, retaining identical marginal laws. SOLBP otherwise rejects repeated IDs. Both methods include preparation and solving. Their algorithms and stopping rules differ, so the differences measure the whole strategy. On small graphs the few conditional solves cost less than damped iteration. At 81 points the joint solver used about 20.34 ms more and its median peak rose by 1.62 MiB. This illustrates the grid cost without establishing a general crossover threshold.
+
+## Matched controls
+
+Reproduce [nine results](dependence.csv) with `.venv/import-check/bin/python run.py dependence` using [these dependencies](requirements-uncertainty.txt). Default and October PeTTa produced identical CSVs. The [control generator](../tests/evaluation/sobp/dependence.py) fixes both marginal laws to uniform. The SOLBP baseline represents the independence assumption by removing ties and overlapping stamps while retaining every conditional mean and marginal variance. It reuses identical requests. The joint method receives the stipulated dependence, so this measures the effect of supplying and retaining that information.
+
+For prediction Q = pq. For diagnosis add a child C with P(C=1 | B=1) = 1 and P(C=1 | B=0) = ½, observe C=1 and ask for B. The fixed-law target is 2pq/(1+pq). Analytic predictive moments and independent adaptive integration of the diagnostic ratio supply the references. The positively correlated law is an equal mixture of identical and independent draws. For the negative case q = 1−p. Both coupled cases use the same overlapping training IDs. Their opposite effects show why stamps alone cannot determine a correction.
+
+| Design | Predictive mean | Predictive variance | SOLBP diagnostic mean bias | Joint diagnostic mean bias | Joint diagnostic variance bias |
+|---|---:|---:|---:|---:|---:|
+| Independent | .250000 | .048611 | +.044934 | +.000020 | −.000139 |
+| Shared | .333333 | .088889 | −.029204 | +.000262 | −.000954 |
+| Correlation +0.5 | .291667 | .070486 | +.007865 | +.000141 | −.000537 |
+| Correlation −1 | .166667 | .005556 | +.121636 | +.000424 | −.001525 |
+
+Bias here means estimate minus reference on each fixed problem. Joint prediction matched both moments to 10⁻¹². SOLBP gave the same predictive mean .25 and variance .041667 across all four designs. The diagnostic ratio is nonpolynomial. Three-point quadrature underestimated its variance in all four cases. These are constructed examples, with no population-level accuracy claim.
+
+The independent [XOR control](SOBP.md#running-solbp) uses no tied parameter across rows. Conditioning both branches on the same binary state during elimination recovered the exact zero probability and zero parameter variance. SOLBP returned 0.5 with zero variance. That correction comes from keeping the common state through elimination, separate from integrating parameter uncertainty.
