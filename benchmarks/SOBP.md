@@ -150,3 +150,13 @@ For the reverse query, observe B and estimate the moments of P(A | B, θ) under 
 | 100 | 0.666667 | 0.665210 | 0.001457 | 0.001937 | 0.001953 |
 
 With all parameters fixed, six chain, fork and collider queries agreed with converged `BP.run` within 10⁻¹² and returned zero parameter variance. The tests cover both evidence directions and impossible observations. They do not establish calibration on unseen data or support for loops.
+
+## 12.3. Second-order loopy BP
+
+This is a binary factor-graph adaptation of the local delta method in [Hougen et al., equations 17–19](https://arxiv.org/pdf/2208.07368). As in Section 12.2, the target uses the fixed parameter law. Apply the local function to input means, then sum Jᵢ Σᵢ Jᵢᵀ for independent input blocks. For binary normalized messages each block reduces to one state-1 variance. `SOLBP.covariance` restores the full matrix with negative off-diagonals.
+
+For unnormalized factor sums a and b in states 0 and 1, p = b/(a+b). Each state-1 parameter or incoming message x has derivative
+
+    ∂p/∂x = ((1−p) ∂b/∂x − p ∂a/∂x) / (a+b).
+
+Differentiate products without division by x. Sum contributions of x and its complement across assignments before squaring. Distinct CPT rows and incoming messages are treated as independent. Variable fusion uses xy/z with z = xy + (1−x)(1−y) and derivatives y(1−y)/z² and x(1−x)/z². This first-order calculation drops products of variances that tree SOBP retains. Loops can also make incoming messages dependent even with distinct primitive IDs. The resulting covariance is an approximation and supplies no native proof confidence.

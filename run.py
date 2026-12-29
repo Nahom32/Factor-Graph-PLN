@@ -9,7 +9,7 @@ PLN = ROOT/'vendor/PLN'
 NATIVE = (PLN/'lib_pln.metta').read_text()
 MODULES = ('temporal', 'bp', 'elimination', 'tree', 'planning', 'junction', 'hybrid',
            'regions', 'importance', 'gibbs', 'proof', 'grounding', 'scenarios', 'deduction', 'ledger', 'replay', 'schedule', 'learning', 'proof_law', 'policy', 'profiling', 'indexed', 'sparse', 'residual', 'stv',
-           'beta', 'moments', 'sobp_graph', 'sobp')
+           'beta', 'moments', 'sobp_graph', 'sobp', 'solbp_jacobian')
 EXT = '\n'.join((ROOT / 'src' / (name + '.metta')).read_text() for name in MODULES)
 DEMO = (ROOT/'examples/fetch.metta').read_text()
 PIN = '8aaed955dd1e840f04e7c3ac2d7ff8b9a831654b1fdcc513615d12bbd76c572e'
