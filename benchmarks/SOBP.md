@@ -201,3 +201,5 @@ Run `.venv/import-check/bin/python run.py solbp` from the repository root. Use a
 On the three common trees SOLBP and SOBP agreed on the means to within 10⁻⁸. Both approximate diagnostic normalization. For the product of two independent uniform probabilities, tree SOBP recovered the integrated variance 7/144. SOLBP gave 1/24, dropping the product of the two input variances, 1/144.
 
 The noisy diamonds share the same prior mean and conditional tables. SOLBP produces the same mean for all three because variance does not feed back into its mean updates. The integrated diagnostic means differ. The XOR case isolates another source of error, correlation between paths. Even a zero variance estimate and a small residual can accompany a wrong decision. These examples diagnose failure modes and do not estimate their frequency on real networks.
+
+See [shared parameters and evidence](DEPENDENCE.md) for cross-message covariance and conditional integration.
