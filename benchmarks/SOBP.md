@@ -76,3 +76,37 @@ PY
 | Independent p and q, Q = pq | 1/4 | 7/144 | 0.24713 ± 0.00342 | 0.04791 ± 0.00112 |
 
 Quadrature agreed with both analytic moments within 10⁻¹². For a separate diagnostic test set P(A) = p uniform, P(B | A) = 1 and P(B | ¬A) = ½. Observing B gives Q = 2p/(1+p). Its fixed-law mean is 2−2 log 2, while updating the law gives 2/3. These results establish expected answers for testing SOBP in Section 12.2.
+
+## 12.2. Binary polytree updates
+
+We adapt the two-moment Beta representation of [Kaplan and Ivanovska (2018)](https://doi.org/10.1016/j.ijar.2017.10.031) to a factor tree. The target is the **fixed** law above. Hard observations condition network variables. They do not revise the input Beta shapes. This is a moment implementation with a local delta approximation for normalization, following the [message Jacobian approach](https://arxiv.org/abs/2208.07368). It estimates two moments of the distribution.
+
+### Incoming distributions
+
+For a normalized binary message with state-1 mean m and variance v the state means are (1−m,m). The two diagonal covariances are v and the off-diagonals are −v. A hard observation has zero variance. An empty variable cavity sends (½,½) with zero variance, which is a neutral likelihood. A zero-confidence STV instead describes an uncertain parameter with variance ⅛.
+
+Use one independent Beta law per uncertain CPT row. Assume distinct incoming subtrees have independent parameters. Repeated use of the same row **within** a sum must preserve its covariance, including the negative covariance of complementary states. A tied parameter across rows or overlapping evidence IDs violates the assumed independence. Reject it until explicit dependence tracking is available.
+
+### Collect toward a single query
+
+The bipartite tree has one factor per child and its parents. Direct edges toward the requested variable. Each sender first collects all neighbors except its recipient. A variable multiplies their messages componentwise, including local hard evidence. For factor f and recipient i, form two unnormalized components
+
+    U(b) = Σ over assignments x with x_i=b of f(x) ∏_{j≠i} M_j(x_j).
+
+For the predictive direction, i is the child. For one parent with probability P and conditional rows T₀ and T₁ the state-1 result is (1−P)T₀ + PT₁. Its variance is E[(1−P)²]Var(T₀) + E[P²]Var(T₁) + Var(P)(E[T₁]−E[T₀])². For the diagnostic direction, i is a parent. Sum over the child and other parents. If the child sends state-1 likelihood R, the single-parent result for b is (1−R)(1−T_b) + RT_b. Both branches share R. This direction also permits explaining away at a collider.
+
+Compute each mean by summing products of means. For each pair of terms compute their covariance by pairing corresponding inputs. For independent blocks (A,C) and (B,D),
+
+    Cov(AB,CD) = Cov(A,C)(E[B]E[D] + Cov(B,D)) + E[A]E[C]Cov(B,D).
+
+Summing over term pairs gives V₀, V₁ and C = Cov(U₀,U₁). This centered calculation avoids subtracting nearly equal raw second moments. It is quadratic in the number of local table entries. The tree schedule avoids joint enumeration across the whole graph.
+
+### Normalization and approximation
+
+With z = E[U₀]+E[U₁], p = E[U₁]/z, use the first-order variance of U₁/(U₀+U₁)
+
+    v ≈ (p² V₀ + (1−p)² V₁ − 2p(1−p) C) / z².
+
+If the sum is constant, this transformation is exact. Otherwise the ratio of means approximates the mean of the ratio. Uncertain diagnostic likelihoods can bias both moments even on a tree. A zero normalizer signals impossible evidence. Do not assign it a uniform posterior.
+
+Represent feasible moments by Beta(pk,(1−p)k) with k = p(1−p)/v − 1, or a point mass when v = 0. Retaining just these moments loses higher-order shape. A nonpositive concentration for positive variance has no proper Beta match and must surface as numerical failure. Check the deterministic limit against ordinary sum-product and quantify diagnostic error against integration before interpreting confidence.
