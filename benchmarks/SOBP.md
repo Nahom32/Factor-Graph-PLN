@@ -110,3 +110,26 @@ With z = E[U₀]+E[U₁], p = E[U₁]/z, use the first-order variance of U₁/(U
 If the sum is constant, this transformation is exact. Otherwise the ratio of means approximates the mean of the ratio. Uncertain diagnostic likelihoods can bias both moments even on a tree. A zero normalizer signals impossible evidence. Do not assign it a uniform posterior.
 
 Represent feasible moments by Beta(pk,(1−p)k) with k = p(1−p)/v − 1, or a point mass when v = 0. Retaining just these moments loses higher-order shape. A nonpositive concentration for positive variance has no proper Beta match and must surface as numerical failure. Check the deterministic limit against ordinary sum-product and quantify diagnostic error against integration before interpreting confidence.
+
+### Running on PeTTa
+
+Use `python3 run.py run PATH` with either of these expressions in a MeTTa program.
+
+```metta
+!(println! (SOBP.query
+    ((Sentence (A (stv 0.5 1)) (7))
+     (Sentence ((Implication A B) (stv 1 0.5)) (8)))
+    B ((A 1 9))))
+
+!(println! (SOBP.run
+    ((CPT A () ((Point 0.5)))
+     (CPT B (A) ((Point 0.02) (Row theta (8) (Beta 1.5 0.5)))))
+    B ((A 1 9))))
+```
+
+Both yield state-1 moments `(M 0.75 0.0625)`. The first answer is `(Posterior B (A B) (7 8 9) Ok (M 0.75 0.0625))`. The second uses an anonymous fixed root, so its parameter list is `(theta)` and its evidence list is `(8 9)`. A posterior summarizes the entire submitted tree, including neutral branches. Its IDs record inputs and do not certify a proof.
+
+- `SOBP.query` takes already revised sentences, an atomic target and hard observations (variable, integer state, primitive integer ID). Supply all root priors explicitly. Each sentence's child names its parameter. An implication uses the 0.02 false branch of the current STV mapping. Multiple definitions of a child and unsupported link types require an explicit modeling decision.
+- `SOBP.run` takes a connected list of `(CPT child (parents...) (rows...))` with 2^k rows for k parents. Use `(Point p)` for a constant or `(Row name (ids...) law)` with a Beta, Point or stv law. Use unique symbolic names for parameters and distinct integer IDs for evidence. Rows follow binary parent order with the last parent changing fastest.
+- Internal messages use `(M mean variance)`. The recursive call supplies edge endpoints and the validated network supplies provenance. `SOBP.fit` converts a valid message to a Beta or point law on demand. Variable cavities combine messages in table order. Each combination uses the normalized product approximation above.
+- Failures return a bare status without moments. `Invalid` indicates malformed tables or observations, `Unsupported` an incompatible topology, translation or reused provenance, `Impossible` a zero normalizer and `NumericalFailure` an infeasible moment projection. The implementation uses floating-point arithmetic. Extremely small masses may underflow.
