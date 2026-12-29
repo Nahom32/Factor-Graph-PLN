@@ -1,6 +1,7 @@
 import test_reproduction
 import test_readiness
 import test_occupancy
+import test_sobp
 import test_uncertainty
 import test_logic
 import test_oracles
@@ -92,6 +93,7 @@ def run(execute):
     test_uai.run()
     test_oracles.run()
     test_logic.run(execute)
+    test_sobp.run(execute)
     test_uncertainty.run(execute)
     test_occupancy.run(execute)
     test_readiness.run()

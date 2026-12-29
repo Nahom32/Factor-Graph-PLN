@@ -53,3 +53,5 @@ python3.11 -m venv .venv/import-check
 ```
 
 The first project command writes trials and references. The second reads the frozen benchmark inputs, runs PeTTa and writes predictions and scores. To reproduce in a separate directory use `datasets.py uncertainty --output /tmp/uncertainty` and `run.py uncertainty /tmp/uncertainty`. The latter still reads the frozen repository inputs so regenerated inputs can be compared separately.
+
+See [second-order BP controls](SOBP.md) for the parameter laws and reference calculations.
