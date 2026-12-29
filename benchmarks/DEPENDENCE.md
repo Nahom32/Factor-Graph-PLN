@@ -82,3 +82,52 @@ For prediction Q = pq. For diagnosis add a child C with P(C=1 | B=1) = 1 and P(C
 Bias here means estimate minus reference on each fixed problem. Joint prediction matched both moments to 10⁻¹². SOLBP gave the same predictive mean .25 and variance .041667 across all four designs. The diagnostic ratio is nonpolynomial. Three-point quadrature underestimated its variance in all four cases. These are constructed examples, with no population-level accuracy claim.
 
 The independent [XOR control](SOBP.md#running-solbp) uses no tied parameter across rows. Conditioning both branches on the same binary state during elimination recovered the exact zero probability and zero parameter variance. SOLBP returned 0.5 with zero variance. That correction comes from keeping the common state through elimination, separate from integrating parameter uncertainty.
+
+## Unnormalized potentials and hard constraints
+
+For a finite factor graph, specify a joint law over nonnegative finite tables
+φₐ(xₐ, θ) on fixed variable domains. Reuse the same draw θ wherever a parameter
+occurs. A potential entry alone gives no Beta distribution. One option is to
+model log ratios to a positive reference entry on each factor's support.
+Keep structural zeros in a fixed constraint mask. If a draw can remove other
+assignments from the support, include that randomness in the joint law.
+
+For each draw form W(x) = ∏ₐ φₐ(xₐ, θ). Sum W over all assignments to obtain Z,
+over assignments satisfying the evidence to obtain Zₑ, and over assignments
+satisfying both the evidence and the query event to obtain T. Reject a draw
+with Z = 0 because it defines no probability distribution. Otherwise the
+evidence likelihood is Zₑ/Z and the conditional query probability is Q = T/Zₑ
+when Zₑ is positive.
+
+* **Fixed law** uses the supplied weights for the moments of Q. A positive-weight
+  draw with Zₑ = 0 leaves those moments undefined.
+* **Updated law** weights each draw by its original weight times Zₑ/Z, then
+  normalizes across draws. Zero-likelihood draws drop out. If none remain,
+  the evidence is impossible.
+
+Multiplying any whole factor by a positive draw-specific constant cancels in
+both ratios. Weighting by raw Zₑ or averaging raw tables before normalization
+can make the answer depend on that arbitrary constant.
+
+### Finite controls
+
+Take equally likely unary tables (1, 3) and (3, 1) on X, require X = Y, and
+use the table ((3, 1), (1, 3)) on (Y, Z). Observe Z = 1 and query X = 1.
+The two partition functions are both 16. Evidence masses are 10 and 6,
+giving conditional probabilities 0.9 and 0.5. The fixed mean and variance
+are 0.70 and 0.04. Updating the weights to 10/16 and 6/16 gives 0.75 and
+0.0375. Multiplying the first unary table by 100 preserved all four moments
+in the [enumerator](../tests/evaluation/sobp/potentials.py) and PeTTa
+[Infer.run](../src/scenarios.metta) in Posterior and Prior modes respectively.
+
+Infer.run skips unsupported draws in both modes. Its Posterior comparison
+therefore assumes positive evidence likelihood on every draw. The stricter
+fixed-law reference rejects a mixture containing an unsupported draw.
+[Tests](../tests/test_sobp_evidence.py) also cover negative entries, zero
+partition functions, impossible evidence and a three-state equality cycle
+where unary weights (2, 3, 5) imply probability 0.5 for state 2 throughout.
+
+The reference uses rational masses and caps enumeration at 100,000 assignments
+per draw. This investigation leaves Dep.run scoped to binary conditional
+probability tables. A general solver would need to preserve both partition
+functions across elimination and enforce the selected support policy.

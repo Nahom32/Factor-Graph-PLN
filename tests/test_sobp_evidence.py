@@ -17,6 +17,7 @@ def run(execute):
     ])
     print('PASS paired covariance, independent uniforms and shared powers')
     evidence_checks(execute)
+    potential_checks(execute)
 
 
 def chain(second='p', stamps='(7)', law='(Beta 1 1)'):
@@ -86,3 +87,42 @@ def comparison_checks(execute):
         assert abs(diagnostic['joint_variance_bias']) < .005
     assert details['xor']['joint_mean'] == 0 and details['xor']['baseline_mean'] == .5
     print('PASS tied, independent, correlated and complementary moments and diagnostic errors')
+
+
+def potential_checks(execute):
+    from unittest import TestCase
+    from evaluation.sobp.potentials import reference
+    from test_elimination import evaluate
+    from reference import parse
+    check = TestCase()
+    fixed = ('(Factor ((X 2) (Y 2)) ((1 0) (0 1))) '
+             '(Factor ((Y 2) (Z 2)) ((3 1) (1 3)))')
+    def model(a, b):
+        return parse(f'((Factor ((X 2)) ({a} {b})) {fixed})')
+    for scale in (1, 100):
+        draws = [(1, model(scale, 3*scale)), (1, model(3, 1))]
+        net = f'((Param p ((X 2))) {fixed})'
+        grid = f'((Case 1 ((p ({scale} {3*scale})))) (Case 1 ((p (3 1)))))'
+        for policy, mode, mean, variance in [('fixed','Posterior',.7,.04),
+                                              ('update','Prior',.75,.0375)]:
+            result = reference(draws, 'X', 1, {'Z': 1}, policy)
+            check.assertAlmostEqual(result.mean, mean)
+            check.assertAlmostEqual(result.variance, variance)
+            out, = evaluate(execute, f'(Infer.run {net} X 1 ((Z 1)) {mode} {grid})')
+            check.assertAlmostEqual(out[1], mean)
+            check.assertAlmostEqual(out[2], variance)
+    for bad in [model(0, 0), model(-1, 1)]:
+        with check.assertRaises(ValueError):
+            reference([(1, bad)], 'X', 1, {}, 'fixed')
+    draws = [(1, model(0, 1)), (1, model(1, 1))]
+    with check.assertRaises(ValueError):
+        reference(draws, 'Z', 1, {'Y': 0}, 'fixed')
+    check.assertAlmostEqual(reference(draws, 'Z', 1, {'Y': 0}, 'update').mean, .25)
+    with check.assertRaises(ValueError):
+        reference(draws, 'Z', 1, {'X': 1, 'Y': 0}, 'update')
+    # A loop of equality constraints over a three-state variable.
+    edge = '((1 0 0) (0 1 0) (0 0 1))'
+    cycle = parse(f'((Factor ((A 3) (B 3)) {edge}) (Factor ((B 3) (C 3)) {edge}) '
+                  f'(Factor ((C 3) (A 3)) {edge}) (Factor ((A 3)) (2 3 5)))')
+    check.assertAlmostEqual(reference([(1, cycle)], 'C', 2, {}, 'fixed').mean, .5)
+    print('PASS uncertain factor scale invariance, constrained cycles and support policies')
