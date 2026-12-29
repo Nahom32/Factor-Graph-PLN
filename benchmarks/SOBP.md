@@ -181,3 +181,23 @@ Initialize each factor-to-variable message to mean 0.5 and variance zero. Each s
 The result form is `(SOLBP status sweeps meanResidual covarianceResidual support covariance posterior)`. In binary normalization the largest absolute covariance entry change equals the variance change. Only Converged supplies a posterior. Limit withholds the answer. Impossible means the support check failed. ZeroNormalizer indicates a local failure despite global support. InvalidCovariance flags a probability variance outside [0,p(1−p)]. NA means no complete residual measurement was available for that sweep.
 
 In the example, B and C are identical and D is their exclusive OR. Exact P(D) is zero. The two branches appear independent to SOLBP and it converges to 0.5. Observing D = 1 instead causes the support check to return Impossible before iteration. Convergence alone certifies neither correctness nor support.
+
+### SOLBP development results
+
+Run `.venv/import-check/bin/python run.py solbp` from the repository root. Use an optional output directory and `--petta vendor/PeTTa-October` to compare runtimes. Both produced identical [control records](solbp-comparison.csv). The [comparison script](../tests/evaluation/sobp/loopy.py) uses exact conditional enumeration at each integration point under the fixed parameter law. Gauss–Jacobi orders 16 and 24 agreed to 10⁻¹². With a 150-sweep budget, update rate 0.8 and tolerances of 10⁻⁹ for mean and 10⁻¹⁰ for covariance, all nine runs converged in 15–20 sweeps.
+
+| Control | SOLBP mean | Reference mean | Absolute mean error | SOLBP variance | Reference variance | Absolute variance error |
+|---|---:|---:|---:|---:|---:|---:|
+| Tree prediction | .75000 | .75000 | <10⁻⁹ | .02083 | .02083 | <10⁻⁹ |
+| Tree diagnosis | .66667 | .61371 | .05296 | .06584 | .07819 | .01234 |
+| Tree product | .25000 | .25000 | <10⁻⁹ | .04167 | .04861 | .00694 |
+| Diamond XOR | .50000 | 0 | .50000 | 0 | 0 | 0 |
+| Diamond, point prior | .77510 | .77886 | .00377 | 0 | 0 | 0 |
+| Diamond, Beta(1,1) | .77510 | .69935 | .07575 | .04052 | .06769 | .02717 |
+| Diamond, Beta(20,20) | .77510 | .77407 | .00102 | .00296 | .00307 | .00011 |
+| Two observed children, (1,0) | .60630 | .60523 | .00107 | .03958 | .03970 | .00012 |
+| Two observed children, (1,1) | .81146 | .78824 | .02322 | .01644 | .02225 | .00581 |
+
+On the three common trees SOLBP and SOBP agreed on the means to within 10⁻⁸. Both approximate diagnostic normalization. For the product of two independent uniform probabilities, tree SOBP recovered the integrated variance 7/144. SOLBP gave 1/24, dropping the product of the two input variances, 1/144.
+
+The noisy diamonds share the same prior mean and conditional tables. SOLBP produces the same mean for all three because variance does not feed back into its mean updates. The integrated diagnostic means differ. The XOR case isolates another source of error, correlation between paths. Even a zero variance estimate and a small residual can accompany a wrong decision. These examples diagnose failure modes and do not estimate their frequency on real networks.

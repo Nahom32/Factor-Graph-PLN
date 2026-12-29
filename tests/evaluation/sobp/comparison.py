@@ -37,17 +37,23 @@ def controls(numerical):
             yield name, None, Network(nodes, {}), target, evidence, 'BP.run'
 
 
-def sobp(model, target, evidence):
+def sobp(model, target, evidence, options=None):
     def row(p):
         if isinstance(p, str):
-            a, b = model.parameters[p].shapes
+            law = model.parameters[p]
+            if law.shapes is None:
+                return f'(Row {p} () (Point {law.point}))'
+            a, b = law.shapes
             return f'(Row {p} () (Beta {a} {b}))'
         return f'(Point {p})'
 
     tables = [f'(CPT {node.name} ({" ".join(node.parents)}) ({" ".join(map(row, node.rows))}))'
               for node in model.nodes]
     observations = ' '.join(f'({x} {v} {i})' for i, (x, v) in enumerate(evidence.items()))
-    return f'(SOBP.run ({" ".join(tables)}) {target} ({observations}))'
+    inputs = f'({" ".join(tables)}) {target} ({observations})'
+    if options is not None:
+        return f'(SOLBP.run {inputs} {options})'
+    return f'(SOBP.run {inputs})'
 
 
 def scalar(model, evidence):

@@ -21,6 +21,7 @@ def run(execute):
     print('PASS SOLBP factor and variable Jacobians and binary covariance')
     support_checks(execute)
     schedule_checks(execute)
+    comparison_checks(execute)
 
 
 # C copies A and B copies A. D tests whether B and C differ.
@@ -80,3 +81,29 @@ def schedule_checks(execute):
     trace = execute('solbp_trace', f'!(println! (SOLBP.trace {ROOT} A () 2 0 0 1))', True)
     assert trace.count('(Residual ') == 2 and '(SOLBP Converged 2' in trace
     print('PASS SOLBP covariance rejection and undamped residual trace')
+
+
+def comparison_checks(execute):
+    from importlib.util import find_spec
+    if find_spec('scipy') is None:
+        print('SKIP SOLBP quadrature without SciPy')
+        return
+    from evaluation.sobp.loopy import compare
+    rows = compare(execute)
+    assert len(rows) == 9 and all(r['status'] == 'Converged' for r in rows)
+    for row in rows:
+        assert row['mean_residual'] <= 1e-9 and row['covariance_residual'] <= 1e-10
+        assert row['mean_error'] >= 0 and row['variance_error'] >= 0
+        if row['topology'] == 'tree':
+            assert abs(row['mean'] - row['sobp_mean']) < 1e-8
+        else:
+            assert row['sobp_mean'] is None
+    by_case = {r['case']: r for r in rows}
+    assert by_case['predictive']['variance_error'] < 1e-9
+    assert by_case['diagnostic']['mean_error'] > .01
+    assert by_case['product']['sobp_variance'] > by_case['product']['variance']
+    assert abs(by_case['product']['variance'] - 1/24) < 1e-9
+    assert by_case['xor']['mean_error'] == .5
+    assert by_case['xor']['reference_variance'] == 0
+    assert by_case['diamond-fixed']['variance'] == 0
+    print('PASS SOLBP tree comparisons and loopy integration controls')
