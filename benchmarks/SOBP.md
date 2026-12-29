@@ -160,3 +160,24 @@ For unnormalized factor sums a and b in states 0 and 1, p = b/(a+b). Each state-
     ∂p/∂x = ((1−p) ∂b/∂x − p ∂a/∂x) / (a+b).
 
 Differentiate products without division by x. Sum contributions of x and its complement across assignments before squaring. Distinct CPT rows and incoming messages are treated as independent. Variable fusion uses xy/z with z = xy + (1−x)(1−y) and derivatives y(1−y)/z² and x(1−x)/z². This first-order calculation drops products of variances that tree SOBP retains. Loops can also make incoming messages dependent even with distinct primitive IDs. The resulting covariance is an approximation and supplies no native proof confidence.
+
+### Running SOLBP
+
+Use the same explicit CPTs and stamped observations as `SOBP.run`. The four final arguments are maximum sweeps, mean tolerance, covariance tolerance and update rate. For example, the following query uses a shared ancestor and two paths to D.
+
+```metta
+!(println! (SOLBP.run
+  ((CPT A () ((Row prior (1) (Beta 2 2))))
+   (CPT B (A) ((Point 0) (Point 1)))
+   (CPT C (A) ((Point 0) (Point 1)))
+   (CPT D (B C) ((Point 0) (Point 1) (Point 1) (Point 0))))
+  D () 50 1e-9 1e-10 0.8))
+```
+
+The input must form a connected directed acyclic network, in any table order. Undirected cycles are allowed. Missing children or malformed inputs return Invalid. Directed cycles, disconnected graphs and repeated evidence or parameter IDs return Unsupported. Before iteration, `SOLBP.support` checks whether any joint assignment can satisfy the observations. If each observed table has strictly positive entries, support follows immediately. Otherwise the implementation searches in topological order, pruning impossible branches. This exact structural check can be exponential and is outside the sweep budget.
+
+Initialize each factor-to-variable message to mean 0.5 and variance zero. Each sweep recomputes variable cavities from the current messages, excluding the recipient factor. Both moments move toward the proposals by the update rate in (0,1]. Damping relaxes fixed-point coordinates. It does not mix distributions. Stop only when both maximum absolute differences from the **undamped** proposals satisfy their tolerances. The returned belief uses the checked iterate. `SOLBP.trace` additionally prints both residuals per complete sweep.
+
+The result form is `(SOLBP status sweeps meanResidual covarianceResidual support covariance posterior)`. In binary normalization the largest absolute covariance entry change equals the variance change. Only Converged supplies a posterior. Limit withholds the answer. Impossible means the support check failed. ZeroNormalizer indicates a local failure despite global support. InvalidCovariance flags a probability variance outside [0,p(1−p)]. NA means no complete residual measurement was available for that sweep.
+
+In the example, B and C are identical and D is their exclusive OR. Exact P(D) is zero. The two branches appear independent to SOLBP and it converges to 0.5. Observing D = 1 instead causes the support check to return Impossible before iteration. Convergence alone certifies neither correctness nor support.

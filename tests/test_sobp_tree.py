@@ -49,6 +49,8 @@ COLLIDER = ('((CPT A () ((Point 0.25))) (CPT B () ((Point 0.75))) '
 
 
 def graph_checks(execute):
+    cases(execute, [("(SOBP.all ())", "true"), ("(SOBP.all (True True True))", "true"),
+                    ("(SOBP.all (True False True))", "false"), ("(SOBP.all (True Bad))", "false")])
     cases(execute, [(f'(SOBP.validate {net} {query} {obs})', status)
                     for net, query, obs, status in [
         (CHAIN, 'B', '((A 1 9))', 'Ok'), (COLLIDER, 'C', '()', 'Ok'),

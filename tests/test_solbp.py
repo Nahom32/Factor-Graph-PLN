@@ -19,3 +19,64 @@ def run(execute):
         ('(SOLBP.checked 0.9 0.1)', 'InvalidCovariance'),
     ])
     print('PASS SOLBP factor and variable Jacobians and binary covariance')
+    support_checks(execute)
+    schedule_checks(execute)
+
+
+# C copies A and B copies A. D tests whether B and C differ.
+DIAMOND = ('((CPT A () ((Row prior (1) (Beta 2 2)))) '
+           '(CPT B (A) ((Point 0) (Point 1))) '
+           '(CPT C (A) ((Point 0) (Point 1))) '
+           '(CPT D (B C) ((Point 0) (Point 1) (Point 1) (Point 0))))')
+CYCLE = '((CPT X (Y) ((Point 0) (Point 1))) (CPT Y (X) ((Point 1) (Point 0))))'
+ROOT = '((CPT A () ((Row p (1) (Beta 1 1)))))'
+
+
+def support_checks(execute):
+    cases(execute, [
+        (f'(SOLBP.support {DIAMOND} D ())', 'Supported'),
+        (f'(SOLBP.support {DIAMOND} A ((D 0 2)))', 'Supported'),
+        (f'(SOLBP.support {DIAMOND} A ((D 1 2)))', 'Impossible'),
+        (f'(SOLBP.support {DIAMOND} A ((D 0 1)))', 'Unsupported'),
+        (f'(SOLBP.support {CYCLE} X ())', 'Unsupported'),
+        (f'(SOLBP.support {ROOT} X ())', 'Invalid'),
+        (f'(SOLBP.support {ROOT} A ((A 0 3)))', 'Supported'),
+        ('(SOLBP.support ((CPT B (A) ((Point 1) (Point 0))) (CPT A () ((Point 1)))) B ((B 1 2)))',
+         'Impossible'),
+    ])
+    print('PASS SOLBP directed cycles, global support and provenance')
+
+
+def schedule_checks(execute):
+    from test_elimination import evaluate
+    # Root mean is already stationary. The covariance alone needs another sweep.
+    def root(opts):
+        return f'(SOLBP.run {ROOT} A () {opts})'
+    cases(execute, [
+        (root('1 0 0 1'), ['SOLBP', 'Limit', 1, 0, 1/12, 'Supported', 'Valid', []]),
+        (root('2 0 0 0.5'), ['SOLBP', 'Limit', 2, 0, 1/24, 'Supported', 'Valid', []]),
+        (root('2 0 0 1'), ['SOLBP','Converged',2,0,0,'Supported','Valid',
+                           ['Posterior','A',['p'],[1],'Ok',['M',.5,1/12]]]),
+        (root('0 0 0 1'), 'Invalid'), (root('2 0 0 0'), 'Invalid'),
+        (root('2 -1 0 1'), 'Invalid'), (root('2 0 -1 1'), 'Invalid'),
+        (f'(SOLBP.run {DIAMOND} D ((D 1 2)) 20 0 0 1)',
+         ['SOLBP','Impossible',0,'NA','NA','Impossible','Unchecked',[]]),
+        (f'(SOLBP.run {CYCLE} X () 5 0 0 1)', 'Unsupported'),
+    ])
+    result, = evaluate(execute, f'(SOLBP.run {DIAMOND} D () 50 1e-9 1e-10 0.8)')
+    assert result[1]=='Converged' and result[3]<=1e-9 and result[4]<=1e-10
+    # Independence around the loop predicts 0.5 even though B and C agree.
+    assert abs(result[-1][-1][1]-.5) < 1e-10
+    print('PASS SOLBP independent residuals, damping, budgets and support')
+    # A diffuse conditional with tiny mean makes normalization ill-conditioned.
+    unstable = ('((CPT A () ((Point 0.5))) '
+                '(CPT B (A) ((Row p () (Beta 0.01 0.99)) (Point 0.01))))')
+    cases(execute, [
+        (f'(SOLBP.run {unstable} A ((B 1 3)) 10 1e-9 1e-9 1)',
+         ['SOLBP','InvalidCovariance',1,'NA','NA','Supported','Invalid',[]]),
+        ('(SOLBP.run ((CPT X () ((Point 0.8)))) X () 1 0.1 0 0.01)',
+         ['SOLBP','Limit',1,.3,0,'Supported','Valid',[]]),
+    ])
+    trace = execute('solbp_trace', f'!(println! (SOLBP.trace {ROOT} A () 2 0 0 1))', True)
+    assert trace.count('(Residual ') == 2 and '(SOLBP Converged 2' in trace
+    print('PASS SOLBP covariance rejection and undamped residual trace')

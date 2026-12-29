@@ -1,7 +1,7 @@
 ;; Binary normalized state: (M p v) suffices for the full 2x2 covariance.
 (= (SOLBP.covariance (M $p $v)) (($v (- 0 $v)) ((- 0 $v) $v)))
 (= (SOLBP.checked $p $v)
-   (if (and (SOBP.prob $p) (and (>= $v 0) (<= $v (* $p (- 1 $p)))))
+   (if (SOBP.all ((SOBP.prob $p) (>= $v 0) (<= $v (* $p (- 1 $p)))))
        (M $p $v) InvalidCovariance))
 (= (SOLBP.sq $x) (* $x $x))
 
