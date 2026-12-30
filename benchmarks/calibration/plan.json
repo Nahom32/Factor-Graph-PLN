@@ -1,0 +1,15 @@
+{
+  "inputs": {
+    "benchmarks/uncertainty-trials.jsonl": "bb4051bb459b0454fa5afec71d434c391c4a0d4fb7a90f028c58a5d42637817f",
+    "results/budgets/ranking.json": "d3063ff564afe52968dd64f32ef68ca20979641b9e154b25e5b691c96b167619",
+    "conceptnet-review/headline.csv": "1b4ff2428654356fbd6ba3193ba17029ec88034b3d924c8ae64c04540d253d01"
+  },
+  "conceptnet_sha256": "907183e6f4634e0c6483f9bbffe14687c95d250393a392daf2625e3aafa1235c",
+  "designs": ["independent", "shared"],
+  "methods": ["Plugin", "Jeffreys", "Delta", "SOBP", "SOLBP", "Joint"],
+  "seed": 1977, "fallback": 0.02, "z": 1.96, "clip": 1e-12,
+  "bp": "150 1e-9 0.8", "solbp": "150 1e-9 1e-10 0.8",
+  "tolerance": 1e-8, "batch_timeout_s": 180, "batch_size": 31,
+  "concept_draws": 32, "threshold": 0.5, "penalty": 1,
+  "answers_per_group": [2, 1], "tie_decimals": 8
+}
