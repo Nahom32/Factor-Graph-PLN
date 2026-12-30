@@ -6,6 +6,7 @@ from evaluation.sobp.protocol import fixtures, PLAN
 
 def run(execute):
     decision_checks(execute)
+    rank_checks()
     from evaluation.sobp.scores import losses
     assert losses(0, 0)[0] == 0 and isclose(losses(.5, 1)[1], .6931471805599453)
     assert isclose(losses(0, 1)[1], 27.631021115928547)
@@ -43,3 +44,19 @@ def decision_checks(execute):
     assert results[1:] == [['Covered', 'true', 0], ['Covered', 'false', 0], 'Invalid',
                            ['Counts', 1, 1, 1, 1, 1, 1], ['Counts', 0, 0, 0, 0, 0, 0], 'Invalid']
     print('PASS logit limits, inclusive boundaries, invalid moments and abstentions')
+
+
+def rank_checks():
+    from evaluation.sobp.rank_calibration import totals
+    rows = [dict(x='a', label=1, mean=.5), dict(x='a', label=0, mean=.5),
+            dict(x='a', label=0)]
+    both = totals(rows, 'mean', 2)
+    assert both['mrr'] == .75 and both['coverage'] == 2/3
+    one = totals(rows, 'mean', 1)
+    assert one['mrr'] == one['precision'] == one['accuracy'] == one['recall'] == .5
+    rows[0].pop('mean')
+    missed = totals(rows, 'mean', 1)
+    assert missed['recall'] == missed['mrr'] == 0
+    from unittest import TestCase
+    with TestCase().assertRaises(ValueError):
+        totals([dict(x=x, label=y) for x, y in [('a',1),('a',1),('b',0)]], 'mean', 1)
