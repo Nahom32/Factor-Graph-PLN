@@ -15,7 +15,7 @@ def peak_kib(log, system):
     return int(re.search(r'peak_kib=(\d+)', log)[1])
 
 
-def measure(home, source, expression):
+def batch(home, source, expressions, timeout=180):
     peaks = []
     def execute(name, program, extended):
         path = home/'cost.metta'
@@ -23,13 +23,17 @@ def measure(home, source, expression):
         opts = ['-l'] if sys.platform == 'darwin' else ['-f', 'peak_kib=%M']
         result = subprocess.run(['/usr/bin/time', *opts, 'swipl', '--stack_limit=8g',
                                  '-q', '-s', 'src/main.pl', '--', path.name, '-s'],
-                                cwd=home, capture_output=True, text=True, timeout=180)
+                                cwd=home, capture_output=True, text=True, timeout=timeout)
         if result.returncode or "ERROR:" in result.stderr:
             raise ValueError(result.stderr[-500:])
         peaks.append(peak_kib(result.stderr, sys.platform))
         return result.stdout
 
-    rows = timed(execute, [expression]*6, True)
+    return timed(execute, expressions, True), peaks[0]
+
+
+def measure(home, source, expression):
+    rows, peak = batch(home, source, [expression]*6)
     if any(answer != rows[0][1] for _, answer in rows):
         raise ValueError('unstable result')
     answer = rows[0][1]
@@ -37,7 +41,7 @@ def measure(home, source, expression):
         answer = answer[-1]
     if not answer or answer[0] != 'Posterior' or answer[4] != 'Ok':
         raise ValueError('failed query')
-    return median(ms for ms, _ in rows[1:]), peaks[0]
+    return median(ms for ms, _ in rows[1:]), peak
 
 
 def jobs():
