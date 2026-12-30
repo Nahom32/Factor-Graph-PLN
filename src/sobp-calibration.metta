@@ -1,0 +1,28 @@
+;; The logit interval is a common approximation for all moment estimators.
+(= (Cal.interval $p $v $z $truth)
+   (if (SOBP.all ((SOBP.prob $p) (SOBP.prob $v) (SOBP.prob $truth)
+                  (== (get-type $z) Number)))
+     (let $bound (* $p (- 1 $p))
+       (if (or (> $v $bound) (< $z 0)) Invalid
+         (let* (($c (if (== $v 0) 1 (- 1 (/ $v $bound))))
+                ((Interval Q $lo $hi) (STV.interval (Belief Q (stv $p $c)) $z)))
+           (Covered (SOBP.all ((>= $truth $lo) (<= $truth $hi))) (- $hi $lo)))))
+     Invalid))
+
+;; Keep missed positives and negatives separate from classification errors.
+(= (Cal.decisions $rows $cut)
+   (if (SOBP.prob $cut)
+     (foldl-atom $rows (Counts 0 0 0 0 0 0) $acc $row (Cal.add $acc $row $cut))
+     Invalid))
+(= (Cal.add Invalid $row $cut) Invalid)
+(= (Cal.add (Counts $tp $fp $tn $fn $sp $sn) ($score $y) $cut)
+   (if (or (== $y 0) (== $y 1))
+     (let $n (- 1 $y)
+       (if (== $score Skip)
+         (Counts $tp $fp $tn $fn (+ $sp $y) (+ $sn $n))
+         (if (SOBP.prob $score)
+           (if (>= $score $cut)
+             (Counts (+ $tp $y) (+ $fp $n) $tn $fn $sp $sn)
+             (Counts $tp $fp (+ $tn $n) (+ $fn $y) $sp $sn))
+           Invalid)))
+     Invalid))
