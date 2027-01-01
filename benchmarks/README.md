@@ -184,7 +184,7 @@ See [the uncertainty controls](UNCERTAINTY.md) for the matched scalar and poster
 
 ## Real-world temporal benchmarks
 
-The [Occupancy development report](OCCUPANCY.md) covers official and chronological splits, timestamp alignment, matched sensor cutoffs, pilot forecasts and reliability plots.
+The [Occupancy development report](OCCUPANCY.md) covers official and chronological splits, timestamp alignment, matched sensor cutoffs, pilot forecasts and reliability plots. The [native PLN comparison](OCCUPANCY.md#native-pln) includes proof stamps and paired scores against logistic regression and three additional baselines.
 
 ## Development validation
 

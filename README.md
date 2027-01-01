@@ -120,6 +120,8 @@ The optional [ConceptNet controls](CONCEPTNET_CONTROLS.md) compare vanilla PLN, 
 
 The [standard benchmark protocol](docs/EXPERIMENTAL_SETUP.md) defines the proposed external evaluation on Bayesian networks, UAI competition tasks, probabilistic programs and real occupancy measurements.
 
+In the [UCI Occupancy pilot](benchmarks/OCCUPANCY.md#clean-validation-results), logistic regression had lower Brier loss than native PLN in all 15 validation conditions. With clean sensors at five minutes, losses were .0152 for logistic regression and .1351 for the PLN rules learned from sensor bins. The [report](benchmarks/OCCUPANCY.md#native-pln) explains the rule encoding, evidence stamps and impact of an empty day on this three-day comparison.
+
 Use the [dataset inventory](benchmarks/README.md) to fetch and verify the pinned external datasets, reproduce the split audit and inspect structural profiles without running inference.
 
 Run `python3 run.py benchmark` to reproduce the [per-case measurements](benchmark-results.txt). The default PeTTa runtime ran three fixed seeds per topology on SWI-Prolog 9.2.9 for x86_64-darwin. Times are medians across seeds of five warm timings per seed after one warmup. PeTTa's clock excludes process startup, program loading and final printing. Native agenda tracing is included. PLN.Query uses 12 steps and default queues for one target. BP computes all marginals with rate 0.8, tolerance 1e-9 and at most 150 sweeps.
