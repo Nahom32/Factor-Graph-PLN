@@ -28,7 +28,7 @@ def score(frames,pairs,predictions):
                 positives=sum(labels),negatives=len(labels)-sum(labels),methods=methods)
 
 
-def report(forecasts,output):
+def summarize(forecasts):
     scores = {}
     for key,(frames,pairs,pred) in forecasts.items():
         days = defaultdict(list)
@@ -36,6 +36,11 @@ def report(forecasts,output):
             days[str(frames[i].time.date())].append((i,j))
         scores[key] = dict(total=score(frames,pairs,pred),
                            days={d:score(frames,subset,pred) for d,subset in days.items()})
+    return scores
+
+
+def report(forecasts,output):
+    scores = summarize(forecasts)
     write(output,'occupancy-scores.json',scores)
     reliability(scores,output)
 
