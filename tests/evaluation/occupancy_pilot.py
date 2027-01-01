@@ -35,7 +35,7 @@ def tune(model,train,validation,horizon,mode,pairs):
     return dict(selected=candidates[select_c(losses)],validation_brier=losses)
 
 
-def pilot(cache,output):
+def evaluate(cache,native=None):
     report, forecasts = {},{}
     for clock in ('raw','aligned'):
         parts = load(cache,clock=='aligned')
@@ -64,11 +64,19 @@ def pilot(cache,output):
                     params = settings[condition]['selected']
                     observations = observe(valid,mode,model['scale'],seed(name,'validation',mode,0))
                     pred = predict(model,params,valid,observations,horizon,DELAY if mode=='delay' else 0)
-                    forecasts[f'{key}/{horizon}/{mode}'] = (valid,pairs,pred)
+                    case = f'{key}/{horizon}/{mode}'
+                    if native is not None:
+                        pred['pln'] = native(case,train,model['cuts'],horizon,condition,observations,pairs)
+                    forecasts[case] = (valid,pairs,pred)
                     if name=='official':
                         info['refit']['logistic'][str(horizon)] = regression(
                             info['refit'],train+valid,observe(train+valid,'clean',None,0),horizon,params['c'])
                 info['logistic'][str(horizon)] = settings
+    return forecasts,report
+
+
+def pilot(cache,output):
+    forecasts,report = evaluate(cache)
     write(output,'occupancy-models.json',dict(protocols=report,
           versions={p:version(p) for p in ('numpy','scipy','scikit-learn')}))
     return forecasts

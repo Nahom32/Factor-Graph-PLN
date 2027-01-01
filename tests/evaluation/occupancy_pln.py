@@ -4,8 +4,13 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from itertools import combinations
 from math import isclose
+import csv
+import gzip
+import json
 
-from .sensor_stream import origins
+from .occupancy_pilot import evaluate
+from .occupancy_scores import summarize
+from .sensor_stream import observe, origins
 from .workloads import BELIEFS, STEPS, TASKS, timed
 
 
@@ -85,3 +90,50 @@ def infer(execute,rules,keys,horizon):
                     raise ValueError(f'unexpected native Occupancy proof for {k}')
             proofs[k] = answer
     return proofs
+
+
+def forecast(execute,train,cuts,horizon,condition,observations,pairs):
+    """Validation values arrive from the pilot without labels or future frames."""
+    training = observe(train,condition,None,0)
+    rules = train_rules(train,training,cuts,horizon)
+    contexts = [context(observations[i],cuts) for i,_ in pairs]
+    keys = [select(rules,k) for k in contexts]
+    answers = infer(execute,rules,keys,horizon)
+    index = {k:i for i,k in enumerate(answers)}
+    vector = [None]*len(observations)
+    trace = dict(proofs=[dict(context=k,hits=rules[k].hits,answer=a) for k,a in answers.items()],
+                 origins=[],backoffs=sum(k!=x for k,x in zip(keys,contexts)))
+    for (i,j),k in zip(pairs,keys):
+        trace['origins'].append([i,j,index[k]])
+        if answers[k]:
+            vector[i] = answers[k][0][1]
+    return vector,trace
+
+
+def save(output,forecasts,traces,pin):
+    scores = summarize(forecasts)
+    output.mkdir(parents=True,exist_ok=True)
+    data = dict(pln_sha256=pin,budgets=[STEPS,TASKS,BELIEFS],scores=scores,traces=traces)
+    raw = json.dumps(data,allow_nan=False,separators=(',',':'),sort_keys=True).encode()
+    (output/'occupancy-pln.json.gz').write_bytes(gzip.compress(raw,mtime=0))
+    with (output/'occupancy-pln.csv').open('w',newline='') as f:
+        writer = csv.writer(f,lineterminator='\n')
+        methods = sorted(next(iter(scores.values()))['total']['methods'])
+        metrics = [(m,k) for k in ('brier','nll','ece') for m in methods]
+        writer.writerow(['case','day','eligible','common','positives','pln_missing_rate',
+                         *[f'{m}_{k}' for m,k in metrics]])
+        for case,summary in scores.items():
+            for day,row in [('total',summary['total']),*summary['days'].items()]:
+                values = row['methods']
+                writer.writerow([case,day,row['eligible'],row['common'],row['positives'],
+                                 values['pln']['missing_rate'],*[values[m][k] for m,k in metrics]])
+
+
+def collect(execute,output,cache,pin):
+    traces = {}
+    def native(case,train,cuts,horizon,condition,observations,pairs):
+        vector,traces[case] = forecast(execute,train,cuts,horizon,condition,observations,pairs)
+        print(case,len(pairs),'origins,',len(traces[case]['proofs']),'native queries',flush=True)
+        return vector
+    forecasts,_ = evaluate(cache,native)
+    save(output,forecasts,traces,pin)

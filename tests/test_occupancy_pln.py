@@ -1,6 +1,11 @@
 """Native PLN eligibility, evidence and probability checks on small sensor streams."""
 from datetime import datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
+import csv
+import gzip
+import json
 
 from evaluation.occupancy import Frame
 
@@ -47,3 +52,40 @@ def run(execute):
     check.assertAlmostEqual(tv[1],1/4)
     check.assertAlmostEqual(tv[2],1/5)
     print('PASS native PLN revision and modus ponens, zero hits, STVs and complete stamps')
+    check_forecasts(execute,rows,cuts,check)
+
+
+def check_forecasts(execute,rows,cuts,check):
+    from evaluation.occupancy_pln import forecast, save
+    from evaluation.sensor_stream import observe, origins
+    rows = [Frame(r.time,r.sensors+(0.,)*3,r.label) for r in rows]
+    cuts = cuts+[[],[],[]]
+    pairs = list(origins(rows,5))
+    stream = observe(rows,'delay',None,0)
+    pred,trace = forecast(execute,rows,cuts,5,'delay',stream,pairs)
+    # The first two origins see no data and use all three eligible targets.
+    # Only the third has received a frame, with one matching training pair.
+    for p,q in zip(pred[:3],[3/5,3/5,2/3]):
+        check.assertAlmostEqual(p,q)
+    assert pred[3:]==[None]*7 and len(trace['proofs'])==2
+    assert trace['origins']==[[0,5,0],[1,6,0],[2,7,1]]
+    assert trace['proofs'][1]['answer'][1]==[1,2,10]
+    # Force one abstention to check common-origin scoring and retained coverage.
+    pred[1] = None
+    cases = {'sample':(rows,pairs,dict(pln=pred,logistic=[.5]*len(rows)))}
+    with TemporaryDirectory() as d:
+        output = Path(d)
+        save(output,cases,{'sample':trace},'test-pin')
+        with (output/'occupancy-pln.csv').open() as f:
+            total,day = list(csv.DictReader(f))
+        assert total['day']=='total' and day['day']=='2015-02-02'
+        assert total['eligible']=='3' and total['common']=='2'
+        check.assertAlmostEqual(float(total['pln_brier']),(.6**2+1/9)/2)
+        check.assertAlmostEqual(float(total['logistic_brier']),.25)
+        with gzip.open(output/'occupancy-pln.json.gz','rt') as f:
+            data = json.load(f)
+        assert data['pln_sha256']=='test-pin'
+        assert data['traces']['sample']['origins']==trace['origins']
+        stats = data['scores']['sample']['total']
+        check.assertAlmostEqual(stats['methods']['pln']['missing_rate'],1/3)
+    print('PASS native Occupancy delayed training and forecasts, paired losses and proof archive')
