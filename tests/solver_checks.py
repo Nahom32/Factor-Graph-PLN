@@ -1,6 +1,7 @@
 import test_reproduction
 import test_readiness
 import test_occupancy
+import test_occupancy_pln
 import test_sobp
 import test_sobp_tree
 import test_solbp
@@ -104,6 +105,7 @@ def run(execute):
     test_calibration.run(execute)
     test_uncertainty.run(execute)
     test_occupancy.run(execute)
+    test_occupancy_pln.run(execute)
     test_readiness.run()
     test_reproduction.run()
     test_uai_inventory.run()
