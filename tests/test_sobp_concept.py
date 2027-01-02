@@ -37,3 +37,42 @@ def run(execute):
         with check.assertRaises(ValueError):
             expressions('a','d',bad)
     print('PASS ConceptNet chain moments, equality observations, stamps and loop eligibility')
+    reference_checks(check)
+
+
+def reference_checks(check):
+    from evaluation.sobp.concept_reference import component, reference
+    # An unrelated component and a normalized leaf both sum away.
+    extra = [edge(5,'a','z'),edge(4,'z','w'),edge(17,'b','v')]
+    assert component('a','d',CHAIN+extra)==CHAIN
+    result = reference('a','d',CHAIN+extra)
+    # E[p^2] = 5/8, E[p(1-p)] = 1/8, E[(1-p)^2] = 1/8.
+    m = .75**2 + .02*.25
+    second = (5/8)**2 + 2*.02*(1/8)*.75 + .02**2/8
+    check.assertAlmostEqual(result['mean'],m)
+    check.assertAlmostEqual(result['variance'],second-m*m)
+    try:
+        import scipy
+    except ImportError:
+        return
+    from evaluation.sobp.concept_reference import conditional
+    from evaluation.conceptnet import exact
+    import numpy as np
+    # A duplicated non-target child also sends diagnostic information.
+    graph = DIAMOND+[edge(26,'b','v',.9),edge(27,'c','v',.3)]
+    assert component('a','d',graph)==graph
+    p = np.array([[(1+r[4])/2 for r in graph]])
+    check.assertAlmostEqual(conditional('a','d',graph,p)[0],exact('a','d',graph),places=12)
+    # All four strengths are fixed at one.
+    fixed = [edge(i,a,b,1.) for i,_,a,b,_ in DIAMOND]
+    truth = reference('a','d',fixed)
+    assert truth['mean']==1 and truth['variance']==0
+    # With two certain first hops and two independent Beta(.5,.5) second
+    # hops the normalized ratio is symmetric about .5.
+    symmetric = fixed[:2]+[edge(24,'b','d',0.),edge(25,'c','d',0.)]
+    estimate = reference('a','d',symmetric)
+    check.assertAlmostEqual(estimate['mean'],.5,delta=.002)
+    odds = np.tan((np.arange(512)+.5)*np.pi/1024)**2
+    joint = np.outer(odds,odds)
+    check.assertAlmostEqual(estimate['variance'],np.var(joint/(1+joint)),delta=.002)
+    print('PASS ConceptNet analytic moments, diagnostic branches and numerical integration')
