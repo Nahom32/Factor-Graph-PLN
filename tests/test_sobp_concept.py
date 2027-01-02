@@ -38,6 +38,41 @@ def run(execute):
             expressions('a','d',bad)
     print('PASS ConceptNet chain moments, equality observations, stamps and loop eligibility')
     reference_checks(check)
+    score_checks(tree,loop,check)
+
+
+def score_checks(tree,loop,check):
+    from evaluation.sobp.concept_study import summary, paired, ranking
+    rows = [dict(tree,reference=dict(mean=.55,variance=.05)),
+            dict(loop,reference=dict(mean=.65,variance=.07))]
+    stats = summary(rows,'SOBP')
+    assert stats['answers']==1 and stats['unsupported']==1 and stats['queries']==2
+    check.assertAlmostEqual(stats['mean_mae'],.0175)
+    check.assertAlmostEqual(stats['median_ms'],tree['SOBP']['ms'])
+    assert len(paired(rows,('SOBP','SOLBP')))==1
+    failed = [dict(rows[1],SOLBP=dict(status='InvalidCovariance',ms=10))]
+    stats = summary(failed,'SOLBP')
+    assert stats['answers']==0 and stats['invalid_covariance']==1
+    assert stats['mean_mae'] is None and stats['median_ms'] is None
+    assert not paired(failed,('BP','SOLBP'))
+    assert len(paired(rows,('BP','SOLBP')))==2
+    print('PASS paired ConceptNet coverage, solver failures and successful-query timing')
+    try:
+        import scipy
+    except ImportError:
+        return
+    def case(m,v,**metadata):
+        pred = dict(mean=m,variance=v)
+        return dict(BP=dict(mean=m),SOBP=pred,SOLBP=pred,**metadata)
+    examples = [case(.8,.09,task='hyperlex',row=1),case(.7,0,task='hyperlex',row=2),
+                dict(task='hyperlex',row=3),
+                case(.8,.09,task='sense',x='x',label=1),case(.7,0,task='sense',x='x',label=0),
+                dict(task='sense',x='x',label=0)]
+    for r in ranking(examples,{1:3.,2:2.}):
+        assert r['hyperlex_pairs']==2 and r['sense_answers']==1
+        check.assertAlmostEqual(r['spearman'],1-2*r['sd_penalty'])
+        assert r['mrr']==1-r['sd_penalty']
+    print('PASS matched ConceptNet rank, SD penalty, human grades and retrieval misses')
 
 
 def reference_checks(check):
