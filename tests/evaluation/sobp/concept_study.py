@@ -9,7 +9,7 @@ import platform
 from ..budgets import requests
 from ..conceptnet import SHA, read
 from ..ranking import GOLD, cases
-from .concept import clamped, solve
+from .concept import clamped, rejection_trace, solve
 from .concept_reference import POWER, SCRAMBLES, SEED, reference
 from .loopy import OPTIONS
 from .protocol import ROOT
@@ -91,7 +91,7 @@ def ranking(rows,grades):
     return reports
 
 
-def collect(execute,folder,dataset):
+def collect(execute,folder,dataset,extension):
     jobs,grades = inputs(dataset)
     retrieved = [(r,j) for r,j in jobs if j]
     folder.mkdir(exist_ok=True,parents=True)
@@ -105,6 +105,22 @@ def collect(execute,folder,dataset):
         print(start+len(batch),'of',len(retrieved),'neighborhoods',flush=True)
     observe_sources(execute,retrieved)
     report(folder,[r for r,j in jobs],grades)
+    replay_failures(execute,folder,extension,jobs)
+
+
+def replay_failures(execute,folder,extension,jobs):
+    failed = [(i,r,j) for i,(r,j) in enumerate(jobs)
+              if j and r['SOLBP']['status']=='InvalidCovariance']
+    rows = []
+    for start in range(0,len(failed),16):
+        batch = failed[start:start+16]
+        traces = rejection_trace(execute,extension,[j for i,r,j in batch])
+        for (i,r,j),trace in zip(batch,traces):
+            if trace['sweeps']!=r['SOLBP']['sweeps']:
+                raise ValueError('replay sweep count changed')
+            rows.append(dict(record=i,task=r['task'],**trace))
+    if rows:
+        write(folder/'rejections.csv',rows)
 
 
 def observe_sources(execute,retrieved):

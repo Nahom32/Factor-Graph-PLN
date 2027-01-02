@@ -124,7 +124,7 @@ def main():
                 return
             if args.mode == 'concept-sobp':
                 from evaluation.sobp.concept_study import collect
-                collect(probe, args.file or ROOT/'benchmarks/concept-sobp', args.dataset)
+                collect(probe, args.file or ROOT/'benchmarks/concept-sobp', args.dataset, EXT)
                 return
             if args.mode == 'calibration-rank':
                 from evaluation.sobp.rank_calibration import collect

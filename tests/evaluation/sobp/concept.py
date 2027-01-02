@@ -1,6 +1,8 @@
 """Preserve ConceptNet's pairwise potentials on a binary CPT network."""
 from math import isfinite
 
+from reference import parse
+
 from ..conceptnet import measure
 from ..workloads import timed
 from .loopy import OPTIONS
@@ -90,3 +92,28 @@ def clamped(execute,jobs):
     answers = timed(execute,[pair[1] for _,_,pair in specs],True)
     return [posterior('SOLBP',goal,ids,*answer,observe=True)
             for (goal,ids,_),answer in zip(specs,answers)]
+
+
+def rejection_trace(execute,extension,jobs):
+    """Replay failures with one print on the existing covariance rejection branch."""
+    marker = '(M $p $v) InvalidCovariance))'
+    if extension.count(marker)!=1:
+        raise ValueError('unexpected SOLBP covariance guard')
+    traced = extension.replace(marker,
+        '(M $p $v) (progn (println! (Outside $p $v)) InvalidCovariance)))')
+    probes = [f'!(println! (Replay {i} {expressions(*j)[2][1]}))' for i,j in enumerate(jobs)]
+    out = execute('rejected',traced+'\n'+'\n'.join(probes),False)
+    rows,events = [],[]
+    for line in out.splitlines():
+        if line.startswith('(Outside '):
+            events.append(parse(line)[1:])
+        if line.startswith('(Replay '):
+            _,i,result = parse(line)
+            if i!=len(rows) or result[:2]!=['SOLBP','InvalidCovariance'] or not events:
+                raise ValueError('failed to reproduce covariance rejection')
+            p,v = events[0]
+            rows.append(dict(sweeps=int(result[2]),mean=p,variance=v,bound=p*(1-p)))
+            events.clear()
+    if len(rows)!=len(jobs) or events:
+        raise ValueError('incomplete covariance trace')
+    return rows

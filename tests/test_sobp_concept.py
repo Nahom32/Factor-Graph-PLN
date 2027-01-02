@@ -55,6 +55,14 @@ def source_checks(execute,check):
     check.assertAlmostEqual(tree['mean'],.5675,places=8)
     assert tree['ids']==[12,24,0]
     print('PASS certain source versus hard observation, covariance failure and clamped provenance')
+    from evaluation.sobp.concept import rejection_trace
+    from run import EXT
+    failure, = rejection_trace(execute,EXT,jobs)
+    assert failure['sweeps']==base['SOLBP']['sweeps']
+    assert failure['mean']==1 and 0<failure['variance']<1e-25
+    with check.assertRaises(ValueError):
+        rejection_trace(execute,EXT,[('a','d',CHAIN)])
+    print('PASS diagnostic replay records the rejected bound without changing the solver result')
 
 
 def score_checks(tree,loop,check):
