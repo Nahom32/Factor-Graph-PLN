@@ -6,14 +6,14 @@ from ..workloads import timed
 from .loopy import OPTIONS
 
 
-def expressions(source,target,edges):
+def expressions(source,target,edges,*,observe=False):
     """Each additional parent predicts a copy constrained equal to the child."""
     first = {b for _,_,a,b,_ in edges if a==source}
     if source in first or target in first or target==source or not first:
         raise ValueError('invalid root or unmasked target')
     names = {source:'X0'}
-    tables = ['(CPT X0 () ((Row R0 (0) (stv 1 1))))']
-    ids,copies,seen = [0],[],set()
+    tables = ['(CPT X0 () ((Point 0.5)))' if observe else '(CPT X0 () ((Row R0 (0) (stv 1 1))))']
+    ids,copies,seen = [],[],set()
     for i,rel,a,b,c in edges:
         if (rel!='IsA' or type(i)!=int or i<=0 or i in ids or not 0<=c<=1 or
                 a not in names or (a!=source and (a not in first or b in first or b==source))
@@ -33,13 +33,17 @@ def expressions(source,target,edges):
     if target not in names:
         raise ValueError('unretrieved target')
     goal = names[target]
-    observations = ' '.join(f'(Same{i} 1 {-i})' for i in copies)
+    if observe:
+        ids.append(0)
+    else:
+        ids.insert(0,0)
+    observations = ('(X0 1 0) ' if observe else '')+' '.join(f'(Same{i} 1 {-i})' for i in copies)
     inputs = f'({" ".join(tables)}) {goal} ({observations})'
     ids.extend(-i for i in copies)
     return goal,ids,(f'(SOBP.run {inputs})',f'(SOLBP.run {inputs} {OPTIONS})')
 
 
-def posterior(method,goal,ids,ms,result):
+def posterior(method,goal,ids,ms,result,*,observe=False):
     row = dict(ms=ms)
     if isinstance(result,str):
         row['status'] = result
@@ -52,8 +56,9 @@ def posterior(method,goal,ids,ms,result):
         if not result:
             return row
     tag,name,params,stamps,status,(moment,m,v) = result
+    expected = [f'R{i}' for i in ids if i>0 or (i==0 and not observe)]
     if (tag!='Posterior' or name!=goal or status!='Ok' or moment!='M' or stamps!=ids
-            or params!=[f'R{i}' for i in ids if i>=0] or not isfinite(v)
+            or params!=expected or not isfinite(v)
             or not 0<=m<=1 or not 0<=v<=m*(1-m)+1e-12):
         raise ValueError('invalid posterior or changed provenance')
     row.setdefault('status',status)
@@ -77,3 +82,11 @@ def solve(execute,jobs):
             row[method] = posterior(method,goal,ids,*next(answers))
         rows.append(row)
     return rows
+
+
+def clamped(execute,jobs):
+    """Use an observed root instead of an incoming point-mass message."""
+    specs = [expressions(*job,observe=True) for job in jobs]
+    answers = timed(execute,[pair[1] for _,_,pair in specs],True)
+    return [posterior('SOLBP',goal,ids,*answer,observe=True)
+            for (goal,ids,_),answer in zip(specs,answers)]

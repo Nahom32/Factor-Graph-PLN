@@ -9,14 +9,14 @@ import platform
 from ..budgets import requests
 from ..conceptnet import SHA, read
 from ..ranking import GOLD, cases
-from .concept import solve
+from .concept import clamped, solve
 from .concept_reference import POWER, SCRAMBLES, SEED, reference
 from .loopy import OPTIONS
 from .protocol import ROOT
 from .rank_calibration import HYPERLEX, independent, totals
 from .scores import write
 
-METHODS = ('PLN','BP','SOBP','SOLBP')
+METHODS = ('PLN','BP','SOBP','SOLBP','Clamped')
 CAP = 128
 
 
@@ -67,7 +67,7 @@ def summary(rows,method):
 def ranking(rows,grades):
     from scipy.stats import spearmanr
     reports = []
-    for methods in [('BP','SOLBP'),('BP','SOBP','SOLBP')]:
+    for methods in [('BP','SOLBP'),('BP','SOBP','SOLBP'),('BP','Clamped')]:
         sample = paired([r for r in rows if r['task']=='hyperlex'],methods)
         scores = [grades[r['row']] for r in sample]
         for method in methods:
@@ -103,14 +103,29 @@ def collect(execute,folder,dataset):
         for (r,job),answer in zip(batch,results):
             r.update(answer,edges=[e[0] for e in job[2]],reference=reference(*job))
         print(start+len(batch),'of',len(retrieved),'neighborhoods',flush=True)
-    rows = [r for r,j in jobs]
+    observe_sources(execute,retrieved)
+    report(folder,[r for r,j in jobs],grades)
+
+
+def observe_sources(execute,retrieved):
+    for start in range(0,len(retrieved),32):
+        batch = retrieved[start:start+32]
+        results = clamped(execute,[j for r,j in batch])
+        if len(results)!=len(batch):
+            raise ValueError('missing clamped results')
+        for (r,job),answer in zip(batch,results):
+            r['Clamped'] = answer
+        print(start+len(batch),'of',len(retrieved),'clamped neighborhoods',flush=True)
+
+
+def report(folder,rows,grades):
     data = dict(conceptnet_sha256=SHA,hyperlex_sha256=HYPERLEX,cap=CAP,solbp=OPTIONS,
                 scrambles=SCRAMBLES,points=2**POWER,seed=SEED,host=platform.platform(),rows=rows)
     raw = json.dumps(data,allow_nan=False,separators=(',',':')).encode()
     (folder/'raw.json.gz').write_bytes(gzip.compress(raw,mtime=0))
     stats = []
     for task in ('holdout','sense','hyperlex'):
-        subset = [r for r,j in retrieved if r['task']==task]
+        subset = [r for r in rows if r['task']==task and 'edges' in r]
         for shape in ('all','tree','loop'):
             group = [r for r in subset if shape=='all' or bool(r['cycles'])==(shape=='loop')]
             for method in METHODS:

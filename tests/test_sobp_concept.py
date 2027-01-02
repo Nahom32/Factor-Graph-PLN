@@ -39,6 +39,22 @@ def run(execute):
     print('PASS ConceptNet chain moments, equality observations, stamps and loop eligibility')
     reference_checks(check)
     score_checks(tree,loop,check)
+    source_checks(execute,check)
+
+
+def source_checks(execute,check):
+    from evaluation.sobp.concept import solve, clamped
+    edges = [edge(i,a,b,.9091) for i,_,a,b,_ in DIAMOND]
+    jobs = [('a','d',edges)]
+    base, = solve(execute,jobs)
+    assert base['SOLBP']['status']=='InvalidCovariance' and 'mean' not in base['SOLBP']
+    loop,tree = clamped(execute,jobs+[('a','d',CHAIN)])
+    p = .95455**2+.04545*.02
+    check.assertAlmostEqual(loop['mean'],p**2/(p**2+(1-p)**2),places=8)
+    assert loop['ids']==[12,13,24,25,0,-25]
+    check.assertAlmostEqual(tree['mean'],.5675,places=8)
+    assert tree['ids']==[12,24,0]
+    print('PASS certain source versus hard observation, covariance failure and clamped provenance')
 
 
 def score_checks(tree,loop,check):
@@ -63,7 +79,7 @@ def score_checks(tree,loop,check):
         return
     def case(m,v,**metadata):
         pred = dict(mean=m,variance=v)
-        return dict(BP=dict(mean=m),SOBP=pred,SOLBP=pred,**metadata)
+        return dict(BP=dict(mean=m),SOBP=pred,SOLBP=pred,Clamped=pred,**metadata)
     examples = [case(.8,.09,task='hyperlex',row=1),case(.7,0,task='hyperlex',row=2),
                 dict(task='hyperlex',row=3),
                 case(.8,.09,task='sense',x='x',label=1),case(.7,0,task='sense',x='x',label=0),
