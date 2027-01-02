@@ -1,5 +1,7 @@
 # Second-order Factor Graph PLN controls
 
+See the [ConceptNet benchmark](concept-sobp/README.md) for the full-index comparison of SOBP, SOLBP, scalar BP and vanilla PLN, including the effect of representing a known source as an observation.
+
 ## What the experiments estimate
 
 For parameter draw θ, let L(θ) = P(e | θ) and Q(θ) = P(Y = 1 | e, θ). The input law describes uncertainty after any training observations. Each experiment must choose how new evidence e affects that law.
