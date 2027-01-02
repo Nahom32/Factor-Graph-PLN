@@ -1,0 +1,79 @@
+"""Preserve ConceptNet's pairwise potentials on a binary CPT network."""
+from math import isfinite
+
+from ..conceptnet import measure
+from ..workloads import timed
+from .loopy import OPTIONS
+
+
+def expressions(source,target,edges):
+    """Each additional parent predicts a copy constrained equal to the child."""
+    first = {b for _,_,a,b,_ in edges if a==source}
+    if source in first or target in first or target==source or not first:
+        raise ValueError('invalid root or unmasked target')
+    names = {source:'X0'}
+    tables = ['(CPT X0 () ((Row R0 (0) (stv 1 1))))']
+    ids,copies,seen = [0],[],set()
+    for i,rel,a,b,c in edges:
+        if (rel!='IsA' or type(i)!=int or i<=0 or i in ids or not 0<=c<=1 or
+                a not in names or (a!=source and (a not in first or b in first or b==source))
+                or (a,b) in seen):
+            raise ValueError('expected unique stamped, ordered two-hop IsA links')
+        seen.add((a,b))
+        ids.append(i)
+        repeated = b in names
+        child = names.setdefault(b,'X'+str(len(names)))
+        out = f'Copy{i}' if repeated else child
+        tables.append(f'(CPT {out} ({names[a]}) ((Point 0.02) (Row R{i} ({i}) (stv 1 {c}))))')
+        if repeated:
+            # Summing out Copy with Same=1 multiplies the original potential
+            # into the joint, with one parameter draw and one original stamp.
+            tables.append(f'(CPT Same{i} ({child} {out}) ((Point 1) (Point 0) (Point 0) (Point 1)))')
+            copies.append(i)
+    if target not in names:
+        raise ValueError('unretrieved target')
+    goal = names[target]
+    observations = ' '.join(f'(Same{i} 1 {-i})' for i in copies)
+    inputs = f'({" ".join(tables)}) {goal} ({observations})'
+    ids.extend(-i for i in copies)
+    return goal,ids,(f'(SOBP.run {inputs})',f'(SOLBP.run {inputs} {OPTIONS})')
+
+
+def posterior(method,goal,ids,ms,result):
+    row = dict(ms=ms)
+    if isinstance(result,str):
+        row['status'] = result
+        return row
+    if method=='SOLBP':
+        tag,status,k,dm,dv,support,covariance,result = result
+        if tag!='SOLBP' or bool(result)!=(status=='Converged'):
+            raise ValueError('invalid SOLBP output')
+        row.update(status=status,sweeps=int(k),dm=dm,dv=dv,support=support,covariance=covariance)
+        if not result:
+            return row
+    tag,name,params,stamps,status,(moment,m,v) = result
+    if (tag!='Posterior' or name!=goal or status!='Ok' or moment!='M' or stamps!=ids
+            or params!=[f'R{i}' for i in ids if i>=0] or not isfinite(v)
+            or not 0<=m<=1 or not 0<=v<=m*(1-m)+1e-12):
+        raise ValueError('invalid posterior or changed provenance')
+    row.setdefault('status',status)
+    row.update(mean=m,variance=v,ids=ids)
+    return row
+
+
+def solve(execute,jobs):
+    """Run all four methods on each full neighborhood in one bounded batch."""
+    specs = [expressions(*job) for job in jobs]
+    answers = iter(timed(execute,[q for _,_,pair in specs for q in pair],True))
+    rows = []
+    for (goal,ids,_),base in zip(specs,measure(execute,jobs)):
+        proof = base['pln']
+        native = dict(ms=base['pln_ms'],proof=proof,status='Ok' if proof else 'Abstain')
+        bp = dict(ms=base['bp_ms'],status=base['bp_status'],sweeps=int(base['sweeps']))
+        if bp['status']=='Converged':
+            bp['mean'] = base['bp']
+        row = dict(cycles=sum(i<0 for i in ids),PLN=native,BP=bp)
+        for method in ('SOBP','SOLBP'):
+            row[method] = posterior(method,goal,ids,*next(answers))
+        rows.append(row)
+    return rows
